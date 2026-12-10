@@ -11,7 +11,11 @@ import sqlite3
 import uuid
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_DB_PATH = os.path.join(BASE_DIR, "data", "nexusrelief.db")
+DEFAULT_DB_PATH = (
+    "/tmp/nexusrelief.db"
+    if os.environ.get("VERCEL")
+    else os.path.join(BASE_DIR, "data", "nexusrelief.db")
+)
 
 
 class NexusError(Exception):
