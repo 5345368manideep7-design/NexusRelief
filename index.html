@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AEGIS-SWARM — Autonomous Emergency Logistics Platform</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-view="overview">
+  <div class="app-shell">
+    <div class="app-container">
+      <!-- 1. Floating Pill SaaS Top Navigation -->
+      <header class="top-nav">
+        <div class="brand-wrap">
+          <div class="brand-mark">AS</div>
+          <div>
+            <div class="brand-name">
+              AEGIS-SWARM
+              <span id="liveStatusPill" class="live-pill"><span class="pulse-dot"></span> Live Swarm</span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav-pills" aria-label="Workspace Views">
+          <button class="nav-pill active" data-view-tab="overview">Overview</button>
+          <button class="nav-pill" data-view-tab="map">Live Map</button>
+          <button class="nav-pill" data-view-tab="swarm">Swarm &amp; Bus</button>
+          <button class="nav-pill" data-view-tab="supply">Depots &amp; Fleet</button>
+        </nav>
+
+        <div class="nav-actions">
+          <select id="scenarioSelect" class="select-pill" aria-label="Select Disaster Scenario">
+            <option value="cyclone">Coastal Cyclone &amp; Flood</option>
+            <option value="earthquake">Seismic Quake &amp; Bridges</option>
+            <option value="monsoon">Multi-Zone Monsoon Surge</option>
+          </select>
+
+          <div class="speed-group" role="group" aria-label="Simulation Speed">
+            <button class="speed-btn active-speed" data-speed="1">1x</button>
+            <button class="speed-btn" data-speed="2">2x</button>
+            <button class="speed-btn" data-speed="4">4x</button>
+          </div>
+
+          <button id="togglePlayBtn" class="btn btn-cobalt">Pause</button>
+          <button id="openSettingsBtn" class="btn">AI: Autonomous</button>
+          <button id="resetBtn" class="btn">Reset</button>
+          <span id="authUserPill" class="meta-chip" style="display:none"></span>
+          <button id="logoutBtn" class="btn btn-danger-soft" style="display:none">Logout</button>
+        </div>
+      </header>
+
+      <!-- 2. Hero Incident Overview + Embedded AI Commander -->
+      <section class="hero-header">
+        <div>
+          <div class="hero-meta-row">
+            <span id="simClockChip" class="meta-chip">🕒 08:00 · Active Response</span>
+            <span id="networkHealthChip" class="meta-chip">🛣️ 100% Corridors Passable</span>
+          </div>
+          <h1 class="hero-title">
+            Emergency Response <span id="heroScenarioBadge" class="gradient-text">Swarm Overview</span>
+          </h1>
+          <p id="heroNarrative" class="hero-sub">
+            Five specialized AI agents coordinating regional suppliers, safe routes, and multi-modal deliveries.
+          </p>
+        </div>
+
+        <div class="commander-hero-box">
+          <div class="commander-pill-input">
+            <span>✨</span>
+            <input
+              id="commanderInput"
+              type="text"
+              placeholder="Ask AI Commander anything (e.g., 'Prioritize Metro General medical', 'Collapse bridge')..."
+            />
+            <button id="commanderSendBtn" class="btn btn-primary">Send</button>
+          </div>
+
+          <div class="hero-actions-row">
+            <div class="commander-chips">
+              <span class="chip" data-prompt="Prioritize Metro General medical">Prioritize Metro Medical</span>
+              <span class="chip" data-prompt="Prioritize Riverside water">Boost Riverside Water</span>
+              <span class="chip" data-prompt="Status report">Status Report</span>
+            </div>
+            <div class="emergency-btn-pair">
+              <button id="injectHazardBtn" class="btn btn-danger-soft btn-sm">⚡ Inject Hazard</button>
+              <button id="sosSurgeBtn" class="btn btn-orange-soft btn-sm">🚨 SOS Surge</button>
+            </div>
+          </div>
+
+          <div id="commanderReply" class="commander-reply" style="display:none"></div>
+        </div>
+      </section>
+
+      <!-- 3. Unified Hero Metric Banner (Boostboard-Inspired 3 Oversized Metrics) -->
+      <section class="hero-metrics-banner" aria-label="Key Relief Metrics">
+        <div class="severity-gauge" title="Network Disruption Level">
+          <div class="gauge-knob"></div>
+          <div class="gauge-track">
+            <div id="severityGaugeFill" class="gauge-fill" style="height: 35%;"></div>
+          </div>
+        </div>
+
+        <div class="hero-stat">
+          <span class="hero-stat-label">
+            Supplies Delivered
+            <span id="kpiMissions" class="hero-stat-delta delta-good">0 completed</span>
+          </span>
+          <div class="hero-stat-value-row">
+            <span id="kpiDelivered" class="hero-stat-num">0</span>
+            <span style="font-size:13px;color:var(--ink-muted)">relief units</span>
+          </div>
+        </div>
+
+        <div class="hero-stat">
+          <span class="hero-stat-label">
+            Dynamic Reroutes
+            <span id="kpiNetwork" class="hero-stat-delta delta-blue">100% network</span>
+          </span>
+          <div class="hero-stat-value-row">
+            <span id="kpiReroutes" class="hero-stat-num">0</span>
+            <span id="kpiEta" style="font-size:13px;color:var(--ink-muted)">Avg ETA --</span>
+          </div>
+        </div>
+
+        <div class="hero-stat">
+          <span class="hero-stat-label">
+            Pending Shelter Demand
+            <span id="kpiFleet" class="hero-stat-delta delta-warn">0/5 active</span>
+          </span>
+          <div class="hero-stat-value-row">
+            <span id="kpiPending" class="hero-stat-num">0</span>
+            <span style="font-size:13px;color:var(--ink-muted)">across 5 zones</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Spatial-First Workspace: Left Icon Rail + Drawer + Hero Daylight Map -->
+      <section id="spatialStage" class="spatial-stage">
+        <!-- Vertical Icon Rail -->
+        <aside class="icon-rail" aria-label="Drawer Switcher">
+          <button class="rail-btn active" data-drawer="shelters" title="Relief Shelters &amp; SOS">🏥</button>
+          <button class="rail-btn" data-drawer="depots" title="Regional Suppliers">🏭</button>
+          <button class="rail-btn" data-drawer="fleet" title="Fleet Missions">🚚</button>
+          <div class="rail-divider"></div>
+          <button id="toggleDrawerBtn" class="rail-btn" title="Expand / Collapse Map">🗺️</button>
+        </aside>
+
+        <!-- Clean Focused Context Drawer -->
+        <aside class="context-drawer">
+          <div class="drawer-header">
+            <div class="drawer-title">
+              <span id="drawerTitleText">Relief Shelters</span>
+              <span id="drawerCountPill" class="count-pill">5</span>
+            </div>
+          </div>
+          <div id="drawerBody" class="drawer-body">
+            <div id="sheltersList" style="display:flex;flex-direction:column;gap:10px"></div>
+            <div id="depotsList" style="display:none;flex-direction:column;gap:10px"></div>
+            <div id="fleetList" style="display:none;flex-direction:column;gap:10px"></div>
+          </div>
+        </aside>
+
+        <!-- Hero Interactive Geospatial Map + Floating Inspector + Timeline -->
+        <div class="map-stage-col">
+          <div class="map-card">
+            <div class="map-card-header">
+              <div>
+                <div class="map-header-title">Regional Safe-Route Overview</div>
+                <div class="map-header-sub">Click any road segment to simulate a flood or collapse · Hover nodes &amp; vehicles for live telemetry</div>
+              </div>
+              <span class="badge badge-normal">Dijkstra Hazard-Weighted Routing</span>
+            </div>
+
+            <div id="mapWrap" class="map-viewport">
+              <svg id="tacticalMap" viewBox="0 0 1000 620" preserveAspectRatio="xMidYMid meet"></svg>
+
+              <!-- Floating Translucent AI Route Analysis Card (Ref #2) -->
+              <div id="floatingInspector" class="floating-inspector"></div>
+
+              <!-- Floating Legend Pill -->
+              <div class="floating-legend">
+                <span class="legend-item"><span class="legend-dot" style="background:#10b981"></span>Depot</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#ef4444"></span>Critical SOS</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#2563eb"></span>Truck Route</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#f59e0b"></span>Flooded</span>
+                <span class="legend-item"><span class="legend-dot" style="background:#7c3aed"></span>Aerial Drone</span>
+              </div>
+
+              <div id="mapTooltip" class="map-tooltip"></div>
+            </div>
+          </div>
+
+          <!-- Horizontal Multi-Stop Fleet Timeline -->
+          <div class="timeline-card">
+            <div class="timeline-header">
+              <span class="timeline-title">Live Fleet Dispatch Timeline</span>
+              <span style="font-size:12px;color:var(--ink-muted)">Click a unit to focus in Route Inspector</span>
+            </div>
+            <div id="deliveryTimeline" class="timeline-track"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Bento Data Visualization & Swarm Consensus Row -->
+      <section class="bento-analytics">
+        <!-- Card A: Boostboard-Inspired Capsule Supply Reserves Chart -->
+        <article class="bento-card supply-bento">
+          <div class="bento-head">
+            <div>
+              <div class="bento-title">Supplier Reserves</div>
+              <div class="bento-sub">Live depot stock across 4 hubs</div>
+            </div>
+            <button id="quickAirliftBtn" class="btn btn-emerald-soft btn-sm">+ Airlift Lowest</button>
+          </div>
+          <div id="supplyCapsuleChart" class="capsule-chart-wrap"></div>
+          <div class="capsule-legend">
+            <span class="legend-item"><span class="legend-dot" style="background:var(--cobalt)"></span>Water</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--violet)"></span>Medical</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--amber)"></span>Food</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--orange)"></span>Power</span>
+          </div>
+        </article>
+
+        <!-- Card B: Mission Bubbles + 5-Agent Swarm Status -->
+        <article class="bento-card swarm-bento">
+          <div class="bento-head">
+            <div>
+              <div class="bento-title">5-Agent Swarm &amp; Mission Split</div>
+              <div class="bento-sub">Real-time autonomous coordination</div>
+            </div>
+          </div>
+          <div class="bubbles-stage">
+            <svg id="missionBubbles" class="bubble-svg" viewBox="0 0 175 155"></svg>
+            <div id="agentsGrid" class="agent-pills-list"></div>
+          </div>
+        </article>
+
+        <!-- Card C: Conversational Swarm Consensus Activity Feed -->
+        <article class="bento-card bus-bento">
+          <div class="bento-head">
+            <div>
+              <div class="bento-title">Swarm Consensus Feed</div>
+              <div class="bento-sub">Inter-agent negotiations &amp; reroute reasoning</div>
+            </div>
+            <div class="bus-filters">
+              <button class="filter-pill active" data-filter="ALL">All</button>
+              <button class="filter-pill" data-filter="HAZARD">Hazard</button>
+              <button class="filter-pill" data-filter="TRIAGE">Triage</button>
+              <button class="filter-pill" data-filter="ROUTE">Route</button>
+              <button class="filter-pill" data-filter="DISPATCH">Fleet</button>
+            </div>
+          </div>
+          <div id="busLog" class="bus-feed"></div>
+        </article>
+      </section>
+    </div>
+  </div>
+
+  <!-- Clean Light-Mode AI Engine Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">AI Engine Configuration (Optional)</div>
+      <p style="font-size:13px;color:var(--ink-secondary)">
+        AEGIS-SWARM runs 100% autonomously offline using its 5-agent swarm and Dijkstra routing engine.
+        Optionally paste a Google Gemini API key below to enable live LLM executive briefings in the AI Commander bar.
+        Your key stays strictly in browser localStorage.
+      </p>
+      <input id="geminiKeyInput" class="modal-input" type="password" placeholder="Optional: AIza... Gemini API Key" />
+      <div style="display:flex;justify-content:flex-end;gap:8px">
+        <button id="closeSettingsBtn" class="btn">Cancel</button>
+        <button id="saveSettingsBtn" class="btn btn-primary">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/routing.js"></script>
+  <script src="js/agents.js"></script>
+  <script src="js/simulation.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>

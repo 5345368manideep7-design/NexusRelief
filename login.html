@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — NexusRelief Emergency Coordination</title>
+  <link rel="stylesheet" href="/auth.css" />
+</head>
+<body>
+  <main class="auth-shell">
+    <section class="auth-card" aria-label="Sign in to NexusRelief">
+      <div class="auth-form-pane">
+        <a class="auth-brand" href="/login">
+          <span class="brand-mark">NR</span>
+          <span class="brand-text-wrap">
+            <strong>NexusRelief</strong>
+            <span>Emergency Logistics &amp; Swarm Coordination</span>
+          </span>
+        </a>
+
+        <h1 class="auth-heading">Welcome back</h1>
+        <p class="auth-subtitle">Sign in to access incident operations, regional depots, and fleet routing.</p>
+
+        <div id="authAlert" class="auth-alert" role="alert" aria-live="polite"></div>
+
+        <form id="loginForm" class="auth-form" novalidate>
+          <div class="field">
+            <label for="loginEmail">Email address</label>
+            <div class="input-wrap">
+              <input
+                id="loginEmail"
+                name="email"
+                type="email"
+                autocomplete="email"
+                placeholder="coordinator@organization.org"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="loginPassword">Password</label>
+            <div class="input-wrap has-toggle">
+              <input
+                id="loginPassword"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                required
+              />
+              <button
+                type="button"
+                class="pw-toggle"
+                data-toggle-pw="loginPassword"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="checkbox-row">
+            <label class="remember-label">
+              <input id="loginRemember" name="remember_me" type="checkbox" />
+              <span>Remember me for 30 days</span>
+            </label>
+          </div>
+
+          <button id="loginSubmitBtn" type="submit" class="submit-btn">Log In</button>
+        </form>
+
+        <p class="auth-switch">
+          Need an operations account? <a href="/register">Create Account</a>
+        </p>
+      </div>
+
+      <aside class="auth-visual-pane" aria-label="Platform capabilities">
+        <div>
+          <span class="visual-pill">Protected Operations Console</span>
+          <h2 class="visual-headline">Coordinated relief logistics backed by persistent state.</h2>
+          <p class="visual-copy">
+            Authenticate to manage disaster incidents, protect regional depot reserves against double-allocation, and inspect multi-agent routing decisions.
+          </p>
+        </div>
+
+        <div class="visual-preview-card">
+          <div class="preview-row">
+            <div class="preview-icon" style="background:#6a4dff">5A</div>
+            <div>
+              <strong>Five-Agent Coordination</strong>
+              <span>Weather, Demand, Inventory, Routing &amp; Fleet</span>
+            </div>
+          </div>
+          <div class="preview-row">
+            <div class="preview-icon" style="background:#2563eb">DB</div>
+            <div>
+              <strong>Transactional SQLite Storage</strong>
+              <span>Atomic stock reservations &amp; session security</span>
+            </div>
+          </div>
+          <div class="preview-row">
+            <div class="preview-icon" style="background:#f97316">RT</div>
+            <div>
+              <strong>Hazard-Aware Pathfinding</strong>
+              <span>Detects blocked roads and reroutes safely</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="/js/auth.js"></script>
+</body>
+</html>

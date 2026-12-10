@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Auth Browser Responsive Check</title></head>
+<body>
+<iframe id="fLogin" style="width:1440px;height:900px;border:0"></iframe>
+<iframe id="fReg" style="width:1440px;height:900px;border:0"></iframe>
+<pre id="authBrowserReport">RUNNING...</pre>
+<script>
+(async () => {
+  const report = { errors: [], login: {}, register: {} };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  function buildDoc(relPath) {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", relPath, false);
+    xhr.send();
+    return xhr.responseText
+      .replace('href="/auth.css"', 'href="../auth.css"')
+      .replace('src="/js/auth.js"', 'src="../js/auth.js"');
+  }
+
+  try {
+    const fLogin = document.getElementById("fLogin");
+    const fReg = document.getElementById("fReg");
+    fLogin.srcdoc = buildDoc("../login.html");
+    fReg.srcdoc = buildDoc("../register.html");
+
+    await sleep(450);
+
+    const lDoc = fLogin.contentDocument;
+    const pwBtn = lDoc.querySelector('[data-toggle-pw="loginPassword"]');
+    const pwInput = lDoc.getElementById("loginPassword");
+    const typeBefore = pwInput.type;
+    pwBtn.click();
+    const typeAfter = pwInput.type;
+    pwBtn.click();
+
+    for (const [name, w, h] of [["desktop", 1440, 900], ["tablet", 768, 1024], ["mobile", 390, 844]]) {
+      fLogin.style.width = w + "px";
+      fLogin.style.height = h + "px";
+      await sleep(60);
+      report.login[name] = {
+        overflow: lDoc.documentElement.scrollWidth > w,
+        scrollWidth: lDoc.documentElement.scrollWidth
+      };
+    }
+    report.login.toggle = { typeBefore, typeAfter, restored: pwInput.type };
+
+    const rDoc = fReg.contentDocument;
+    const rPw = rDoc.getElementById("regPassword");
+    const lbl = rDoc.getElementById("pwStrengthLabel");
+    const s0 = lbl.textContent;
+    rPw.value = "abc";
+    rPw.dispatchEvent(new fReg.contentWindow.Event("input", { bubbles: true }));
+    const sWeak = lbl.textContent;
+    rPw.value = "StrongPass#2026";
+    rPw.dispatchEvent(new fReg.contentWindow.Event("input", { bubbles: true }));
+    const sStrong = lbl.textContent;
+
+    for (const [name, w, h] of [["desktop", 1440, 900], ["tablet", 768, 1024], ["mobile", 390, 844]]) {
+      fReg.style.width = w + "px";
+      fReg.style.height = h + "px";
+      await sleep(60);
+      report.register[name] = {
+        overflow: rDoc.documentElement.scrollWidth > w,
+        scrollWidth: rDoc.documentElement.scrollWidth
+      };
+    }
+    report.register.strengthMeter = { s0, sWeak, sStrong };
+  } catch (err) {
+    report.errors.push(err.message);
+  }
+
+  document.getElementById("authBrowserReport").textContent = JSON.stringify(report, null, 2);
+})();
+</script>
+</body>
+</html>

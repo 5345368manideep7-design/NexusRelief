@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>AEGIS-SWARM E2E Browser Harness</title></head>
+<body>
+  <iframe id="appFrame" src="../index.html" style="width:1440px;height:950px;border:0"></iframe>
+  <pre id="e2eReport">RUNNING...</pre>
+  <script>
+    const report = { errors: [], checks: {} };
+    const frame = document.getElementById("appFrame");
+
+    function assert(cond, msg) {
+      if (!cond) throw new Error("ASSERTION FAILED: " + msg);
+    }
+
+    frame.addEventListener("load", async () => {
+      const win = frame.contentWindow;
+      const doc = frame.contentDocument;
+
+      win.addEventListener("error", (e) => report.errors.push("window.error: " + e.message));
+      win.addEventListener("unhandledrejection", (e) => report.errors.push("unhandledrejection: " + e.reason));
+      const origErr = win.console.error.bind(win.console);
+      win.console.error = (...args) => {
+        report.errors.push("console.error: " + args.map(String).join(" "));
+        origErr(...args);
+      };
+
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+      try {
+        await sleep(220);
+
+        // 1. Initial load
+        const pendingInit = Number(doc.getElementById("kpiPending").textContent);
+        const busCountInit = doc.querySelectorAll("#busLog .bus-item").length;
+        const mapEdgesInit = doc.querySelectorAll("#tacticalMap .road-edge").length;
+        const vehiclesInit = doc.querySelectorAll("#tacticalMap .vehicle-marker").length;
+        assert(pendingInit > 0, "kpiPending > 0 on load");
+        assert(busCountInit > 0, "busLog populated on load");
+        assert(mapEdgesInit === 27, "27 road edges rendered in SVG");
+        assert(vehiclesInit === 5, "5 vehicle markers rendered in SVG");
+        report.checks["1_initial_load"] = { ok: true, pendingInit, busCountInit, mapEdgesInit, vehiclesInit };
+
+        // 2. All three disaster scenarios
+        const scSel = doc.getElementById("scenarioSelect");
+        const scResults = {};
+        for (const sc of ["earthquake", "monsoon", "cyclone"]) {
+          scSel.value = sc;
+          scSel.dispatchEvent(new win.Event("change", { bubbles: true }));
+          await sleep(60);
+          scResults[sc] = {
+            clock: doc.getElementById("simClockChip").textContent,
+            pending: Number(doc.getElementById("kpiPending").textContent),
+            health: doc.getElementById("kpiNetwork").textContent
+          };
+          assert(scResults[sc].pending > 0, `Scenario ${sc} pending > 0`);
+        }
+        report.checks["2_three_scenarios"] = { ok: true, scResults };
+
+        // 3. Pause and Resume
+        const toggleBtn = doc.getElementById("togglePlayBtn");
+        toggleBtn.click();
+        await sleep(50);
+        const pausedText = toggleBtn.textContent;
+        const clockPaused1 = doc.getElementById("simClockChip").textContent;
+        await sleep(360);
+        const clockPaused2 = doc.getElementById("simClockChip").textContent;
+        assert(pausedText === "Resume", "Button shows Resume when paused");
+        assert(clockPaused1 === clockPaused2, "Clock stops advancing when paused");
+        toggleBtn.click();
+        await sleep(40);
+        assert(toggleBtn.textContent === "Pause", "Button shows Pause when resumed");
+        report.checks["3_pause_resume"] = { ok: true, pausedText, clockPaused1, clockPaused2 };
+
+        // 4. Simulation speed controls
+        for (const spd of ["2", "4", "1"]) {
+          const btn = doc.querySelector(`.speed-btn[data-speed="${spd}"]`);
+          btn.click();
+          await sleep(20);
+          assert(btn.classList.contains("active-speed"), `Speed ${spd}x becomes active`);
+        }
+        report.checks["4_speed_controls"] = { ok: true };
+
+        // 5. Road hazard injection + 7. Mid-route rerouting
+        const reroutesBefore = Number(doc.getElementById("kpiReroutes").textContent);
+        doc.getElementById("injectHazardBtn").click();
+        await sleep(50);
+        const clearEdge = [...doc.querySelectorAll("#tacticalMap .road-edge")].find(
+          (l) => l.getAttribute("stroke") === "#cbd5e1"
+        );
+        if (clearEdge) clearEdge.dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
+        await sleep(50);
+        const reroutesAfter = Number(doc.getElementById("kpiReroutes").textContent);
+        const hasHazardMsg = [...doc.querySelectorAll("#busLog .bus-item")].some((el) =>
+          el.classList.contains("type-HAZARD")
+        );
+        assert(hasHazardMsg, "Hazard event logged in busLog");
+        assert(reroutesAfter > reroutesBefore, "Mid-route reroute counter increments on hazard injection");
+        report.checks["5_and_7_hazard_and_rerouting"] = { ok: true, reroutesBefore, reroutesAfter };
+
+        // 6. SOS Surge
+        const pendingBeforeSos = Number(doc.getElementById("kpiPending").textContent);
+        doc.getElementById("sosSurgeBtn").click();
+        await sleep(50);
+        const pendingAfterSos = Number(doc.getElementById("kpiPending").textContent);
+        assert(pendingAfterSos > pendingBeforeSos, "SOS surge increases pending demand");
+        report.checks["6_sos_surge"] = { ok: true, pendingBeforeSos, pendingAfterSos };
+
+        // 8. All five agents visible & active
+        const agentNames = [...doc.querySelectorAll("#agentsGrid .agent-name")].map((e) => e.textContent);
+        assert(agentNames.length === 5, "All 5 agents rendered");
+        report.checks["8_five_agents"] = { ok: true, agentNames };
+
+        // 9. Inventory & delivery updates (run at 4x for ~2.0s)
+        doc.querySelector('.speed-btn[data-speed="4"]').click();
+        const deliveredBefore = Number(doc.getElementById("kpiDelivered").textContent);
+        doc.getElementById("quickAirliftBtn").click();
+        await sleep(2000);
+        const deliveredAfter = Number(doc.getElementById("kpiDelivered").textContent);
+        assert(deliveredAfter > deliveredBefore, "Supplies delivered increases over time");
+        report.checks["9_inventory_and_delivery"] = { ok: true, deliveredBefore, deliveredAfter };
+
+        // 10. AI Commander commands
+        const cmdInput = doc.getElementById("commanderInput");
+        cmdInput.value = "Prioritize Metro General medical";
+        doc.getElementById("commanderSendBtn").click();
+        await sleep(50);
+        const reply1 = doc.getElementById("commanderReply").textContent;
+        assert(reply1.includes("Metro General"), "Commander reply confirms Metro General");
+        cmdInput.value = "Status report";
+        doc.getElementById("commanderSendBtn").click();
+        await sleep(50);
+        const reply2 = doc.getElementById("commanderReply").textContent;
+        assert(reply2.includes("Swarm Status"), "Commander status report works");
+        report.checks["10_ai_commander"] = { ok: true, reply1, reply2 };
+
+        // 11. Reset functionality
+        doc.getElementById("resetBtn").click();
+        await sleep(60);
+        const deliveredReset = Number(doc.getElementById("kpiDelivered").textContent);
+        assert(deliveredReset === 0, "Reset clears delivered count to 0");
+        report.checks["11_reset"] = { ok: true, deliveredReset };
+
+        // 12. Settings modal
+        doc.getElementById("openSettingsBtn").click();
+        await sleep(30);
+        const modalOpen = doc.getElementById("settingsModal").classList.contains("open");
+        assert(modalOpen, "Settings modal opens");
+        doc.getElementById("geminiKeyInput").value = "AIzaTestFakeKey12345";
+        doc.getElementById("saveSettingsBtn").click();
+        await sleep(30);
+        const modalClosed = !doc.getElementById("settingsModal").classList.contains("open");
+        const aiBtnLabel = doc.getElementById("openSettingsBtn").textContent;
+        assert(modalClosed && aiBtnLabel.includes("Gemini"), "Settings saves key and closes modal");
+        doc.getElementById("openSettingsBtn").click();
+        doc.getElementById("geminiKeyInput").value = "";
+        doc.getElementById("saveSettingsBtn").click();
+        report.checks["12_settings_modal"] = { ok: true, modalOpen, modalClosed, aiBtnLabel };
+
+        // 13. View tabs + Drawer switcher + Desktop & Mobile layout metrics
+        for (const dr of ["depots", "fleet", "shelters"]) {
+          doc.querySelector(`.rail-btn[data-drawer="${dr}"]`).click();
+          await sleep(20);
+        }
+        for (const tab of ["map", "swarm", "supply", "overview"]) {
+          doc.querySelector(`.nav-pill[data-view-tab="${tab}"]`).click();
+          await sleep(30);
+          assert(doc.body.getAttribute("data-view") === tab, `View switches to ${tab}`);
+        }
+        const desktopOverflow = doc.documentElement.scrollWidth > frame.clientWidth;
+        frame.style.width = "390px";
+        frame.style.height = "844px";
+        await sleep(80);
+        const mobileOverflow = doc.documentElement.scrollWidth > 390;
+        const mobileOffenders = [...doc.querySelectorAll("body *")]
+          .filter((el) => el.getBoundingClientRect().right > 391)
+          .slice(0, 8)
+          .map((el) => `${el.tagName}.${el.className}#${el.id}:${Math.round(el.getBoundingClientRect().right)}`);
+        const navRect = doc.querySelector(".top-nav").getBoundingClientRect();
+        const bubblesRect = doc.querySelector(".bubbles-stage").getBoundingClientRect();
+        const mapViewportRect = doc.querySelector(".map-viewport").getBoundingClientRect();
+        report.checks["13_desktop_mobile_layout"] = {
+          ok: !desktopOverflow && !mobileOverflow,
+          desktopOverflow,
+          mobileOverflow,
+          mobileDocScrollWidth: doc.documentElement.scrollWidth,
+          mobileOffenders,
+          mobileTopNavHeight: Math.round(navRect.height),
+          mobileBubblesStageWidth: Math.round(bubblesRect.width),
+          mobileMapViewportHeight: Math.round(mapViewportRect.height)
+        };
+        assert(!desktopOverflow, "No horizontal overflow on desktop");
+        assert(!mobileOverflow, "No horizontal overflow on 390px mobile: " + mobileOffenders.join(", "));
+      } catch (err) {
+        report.errors.push(err.message);
+      }
+
+      document.getElementById("e2eReport").textContent = JSON.stringify(report, null, 2);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operations Dashboard — NexusRelief</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body data-user-tab="operations">
+  <div class="app-shell">
+    <div class="app-container">
+      <!-- Top SaaS Navigation -->
+      <header class="top-nav">
+        <div class="brand-wrap">
+          <div class="brand-mark">NR</div>
+          <div>
+            <div class="brand-name">
+              NexusRelief
+              <span class="live-pill">OPERATIONS VIEW</span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav-pills" aria-label="User Workspace Sections">
+          <button class="nav-pill active" data-utab="operations">Operations Map</button>
+          <button class="nav-pill" data-utab="facilities">Hospitals &amp; Warehouses</button>
+          <button class="nav-pill" data-utab="missions">Incidents &amp; Missions</button>
+          <button class="nav-pill" data-utab="profile">My Profile</button>
+        </nav>
+
+        <div class="nav-actions">
+          <select id="userIncidentSelect" class="select-pill" aria-label="Select Incident"></select>
+          <span id="userAccountBadge" class="meta-chip">User</span>
+          <button id="userLogoutBtn" class="btn btn-danger-soft">Logout</button>
+        </div>
+      </header>
+
+      <div id="userToast" class="commander-reply" style="display:none"></div>
+
+      <!-- Hero Header -->
+      <section class="hero-header" style="grid-template-columns:1fr auto">
+        <div>
+          <div class="hero-meta-row">
+            <span id="userRegionChip" class="meta-chip">Loading region...</span>
+            <span class="meta-chip">Read-Only Operational Access (Role: USER)</span>
+          </div>
+          <h1 class="hero-title">Emergency <span class="gradient-text">Situational Awareness</span></h1>
+          <p class="hero-sub">View active incidents, verified hospital &amp; shelter coordinates, warehouse hubs, and permitted mission updates.</p>
+        </div>
+        <button id="userRefreshBtn" class="btn">Refresh Feed</button>
+      </section>
+
+      <!-- Operational Metrics Banner -->
+      <section class="hero-metrics-banner">
+        <div class="severity-gauge" title="Incident Severity">
+          <div class="gauge-knob"></div>
+          <div class="gauge-track"><div id="userSevFill" class="gauge-fill" style="height:65%"></div></div>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Hospitals &amp; Shelters <span id="userStatVerified" class="hero-stat-delta delta-good">0 verified</span></span>
+          <div class="hero-stat-value-row"><span id="userStatShelters" class="hero-stat-num">0</span><span class="saas-card-sub">active facilities</span></div>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Passable Corridors <span id="userStatDepots" class="hero-stat-delta delta-blue">0 depots</span></span>
+          <div class="hero-stat-value-row"><span id="userStatHealth" class="hero-stat-num">100%</span><span class="saas-card-sub">test corridor graph</span></div>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Active Relief Missions <span class="hero-stat-delta delta-warn">permitted view</span></span>
+          <div class="hero-stat-value-row"><span id="userStatMissions" class="hero-stat-num">0</span><span class="saas-card-sub">dispatches</span></div>
+        </div>
+      </section>
+
+      <!-- TAB 1: OPERATIONS MAP -->
+      <section id="utab-operations" class="user-tab-pane" style="display:flex;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1.4fr 1fr">
+          <article class="bento-card">
+            <div class="bento-head">
+              <div>
+                <div class="bento-title">Operational Regional Map</div>
+                <div class="bento-sub">Blue/Red = Shelters &amp; Hospitals · Green = Warehouses</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0">
+              <button id="nearbyHospitalsBtn" class="btn btn-primary" type="button">Find Nearby Hospitals</button>
+              <span id="nearbyHospitalsStatus" class="bento-sub">Uses your location only after permission.</span>
+            </div>
+            <div id="nearbyHospitalsList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px"></div>
+            <div id="userMapContainer" class="map-viewport" style="height:410px;border-radius:16px;border:1px solid var(--border-light)">
+              <svg id="userGeoMap" viewBox="0 0 900 500" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block"></svg>
+            </div>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-title">Recent Operational Updates</div>
+            <div id="userActivityFeed" class="bus-feed" style="max-height:390px"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: HOSPITALS & WAREHOUSES -->
+      <section id="utab-facilities" class="user-tab-pane" style="display:none;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1fr 1fr">
+          <article class="bento-card">
+            <div class="bento-head">
+              <div>
+                <div class="bento-title">Hospitals &amp; Shelters</div>
+                <div class="bento-sub">Verification status &amp; coordinates shown transparently</div>
+              </div>
+              <input id="userFacilitySearch" class="select-pill" type="text" placeholder="Filter by name..." />
+            </div>
+            <div id="userHospitalsList" style="display:flex;flex-direction:column;gap:10px;max-height:480px;overflow-y:auto"></div>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-title">Regional Warehouses</div>
+            <div id="userWarehousesList" style="display:flex;flex-direction:column;gap:10px;max-height:480px;overflow-y:auto"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 3: INCIDENTS & MISSIONS -->
+      <section id="utab-missions" class="user-tab-pane" style="display:none;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1fr 1.2fr">
+          <article class="bento-card">
+            <div class="bento-title">Permitted Incidents</div>
+            <div id="userIncidentsList" style="display:flex;flex-direction:column;gap:10px"></div>
+          </article>
+          <article class="bento-card">
+            <div class="bento-title">Mission Status Updates</div>
+            <div id="userMissionsList" style="display:flex;flex-direction:column;gap:10px;max-height:460px;overflow-y:auto"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 4: MY PROFILE -->
+      <section id="utab-profile" class="user-tab-pane" style="display:none;flex-direction:column;gap:16px">
+        <article class="bento-card" style="max-width:540px">
+          <div class="bento-title">Personal Profile &amp; Account Settings</div>
+          <p class="bento-sub">Standard USER accounts cannot modify administrative resources or role permissions.</p>
+          <form id="userProfileForm" class="nr-form">
+            <label style="font-size:12.5px;font-weight:700">Full name</label>
+            <input id="profileFullName" class="modal-input" type="text" required />
+            <label style="font-size:12.5px;font-weight:700">Email address</label>
+            <input id="profileEmail" class="modal-input" type="email" disabled />
+            <label style="font-size:12.5px;font-weight:700">Assigned Role</label>
+            <input id="profileRole" class="modal-input" type="text" disabled />
+            <button type="submit" class="btn btn-primary">Save Profile Name</button>
+          </form>
+        </article>
+      </section>
+    </div>
+  </div>
+
+  <script src="/js/maps_ui.js"></script>
+  <script src="/js/user.js"></script>
+
+<section id="nationwideHospitalSearch" style="margin:20px 0;padding:16px;border:1px solid #ccc;border-radius:12px;">
+  <h3>Find Hospitals Across India</h3>
+  <p>Search hospitals in any Indian city.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <select id="hospitalStateSelect" style="min-width:220px;padding:10px;"><option value="">Select state / UT</option><option value="Andhra Pradesh">Andhra Pradesh</option><option value="Arunachal Pradesh">Arunachal Pradesh</option><option value="Assam">Assam</option><option value="Bihar">Bihar</option><option value="Chhattisgarh">Chhattisgarh</option><option value="Goa">Goa</option><option value="Gujarat">Gujarat</option><option value="Haryana">Haryana</option><option value="Himachal Pradesh">Himachal Pradesh</option><option value="Jharkhand">Jharkhand</option><option value="Karnataka">Karnataka</option><option value="Kerala">Kerala</option><option value="Madhya Pradesh">Madhya Pradesh</option><option value="Maharashtra">Maharashtra</option><option value="Manipur">Manipur</option><option value="Meghalaya">Meghalaya</option><option value="Mizoram">Mizoram</option><option value="Nagaland">Nagaland</option><option value="Odisha">Odisha</option><option value="Punjab">Punjab</option><option value="Rajasthan">Rajasthan</option><option value="Sikkim">Sikkim</option><option value="Tamil Nadu">Tamil Nadu</option><option value="Telangana">Telangana</option><option value="Tripura">Tripura</option><option value="Uttar Pradesh">Uttar Pradesh</option><option value="Uttarakhand">Uttarakhand</option><option value="West Bengal">West Bengal</option><option value="Andaman and Nicobar Islands">Andaman and Nicobar Islands</option><option value="Chandigarh">Chandigarh</option><option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option><option value="Delhi">Delhi</option><option value="Jammu and Kashmir">Jammu and Kashmir</option><option value="Ladakh">Ladakh</option><option value="Lakshadweep">Lakshadweep</option><option value="Puducherry">Puducherry</option></select><input id="hospitalCityInput" type="text" placeholder="Enter city or town" style="flex:1;min-width:220px;padding:10px;">
+    <button id="hospitalCitySearchBtn" type="button">Search Hospitals</button>
+  </div>
+  <p id="hospitalCitySearchStatus" aria-live="polite"></p>
+  <div id="hospitalCityResults"></div>
+</section>
+</body>
+</html>

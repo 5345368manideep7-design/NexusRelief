@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account — NexusRelief Emergency Coordination</title>
+  <link rel="stylesheet" href="/auth.css" />
+</head>
+<body>
+  <main class="auth-shell">
+    <section class="auth-card" aria-label="Create a NexusRelief account">
+      <div class="auth-form-pane">
+        <a class="auth-brand" href="/register">
+          <span class="brand-mark">NR</span>
+          <span class="brand-text-wrap">
+            <strong>NexusRelief</strong>
+            <span>Emergency Logistics &amp; Swarm Coordination</span>
+          </span>
+        </a>
+
+        <h1 class="auth-heading">Create your account</h1>
+        <p class="auth-subtitle">Register as an operations coordinator to manage private incidents and relief dispatches.</p>
+
+        <div id="authAlert" class="auth-alert" role="alert" aria-live="polite"></div>
+
+        <form id="registerForm" class="auth-form" novalidate>
+          <div class="field">
+            <label for="regName">Full name</label>
+            <div class="input-wrap">
+              <input
+                id="regName"
+                name="full_name"
+                type="text"
+                autocomplete="name"
+                placeholder="Aarav Sharma"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="regEmail">Email address</label>
+            <div class="input-wrap">
+              <input
+                id="regEmail"
+                name="email"
+                type="email"
+                autocomplete="email"
+                placeholder="coordinator@organization.org"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="regPassword">Password</label>
+            <div class="input-wrap has-toggle">
+              <input
+                id="regPassword"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Minimum 8 characters with a letter &amp; number"
+                required
+              />
+              <button
+                type="button"
+                class="pw-toggle"
+                data-toggle-pw="regPassword"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+
+            <div class="strength-box" aria-live="polite">
+              <div class="strength-bars">
+                <span class="strength-seg" data-seg="1"></span>
+                <span class="strength-seg" data-seg="2"></span>
+                <span class="strength-seg" data-seg="3"></span>
+                <span class="strength-seg" data-seg="4"></span>
+              </div>
+              <div class="strength-meta">
+                <span>Password strength</span>
+                <span id="pwStrengthLabel" class="strength-label">Enter password</span>
+              </div>
+              <div class="strength-hints">
+                <span id="hintLen">8+ chars</span>
+                <span id="hintLetter">Letter</span>
+                <span id="hintNumber">Number</span>
+                <span id="hintSpecial">Upper / symbol</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="regConfirm">Confirm password</label>
+            <div class="input-wrap has-toggle">
+              <input
+                id="regConfirm"
+                name="confirm_password"
+                type="password"
+                autocomplete="new-password"
+                placeholder="Re-enter your password"
+                required
+              />
+              <button
+                type="button"
+                class="pw-toggle"
+                data-toggle-pw="regConfirm"
+                aria-label="Show confirm password"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button id="regSubmitBtn" type="submit" class="submit-btn">Create Account</button>
+        </form>
+
+        <p class="auth-switch">
+          Already have an account? <a href="/login">Back to Login</a>
+        </p>
+      </div>
+
+      <aside class="auth-visual-pane" aria-label="Account security details">
+        <div>
+          <span class="visual-pill">Secure Session Architecture</span>
+          <h2 class="visual-headline">Isolated workspaces with verified password protection.</h2>
+          <p class="visual-copy">
+            Credentials are salted and hashed server-side using memory-hard scrypt, and active sessions are verified via HTTP-only cookies.
+          </p>
+        </div>
+
+        <div class="visual-preview-card">
+          <div class="preview-row">
+            <div class="preview-icon" style="background:#10b981">SC</div>
+            <div>
+              <strong>Scrypt Salted Hashing</strong>
+              <span>Zero plaintext passwords stored in SQLite</span>
+            </div>
+          </div>
+          <div class="preview-row">
+            <div class="preview-icon" style="background:#6a4dff">CK</div>
+            <div>
+              <strong>HTTP-Only Session Cookies</strong>
+              <span>Protected against client-side script access</span>
+            </div>
+          </div>
+          <div class="preview-row">
+            <div class="preview-icon" style="background:#2563eb">ISO</div>
+            <div>
+              <strong>Private Incident Ownership</strong>
+              <span>Your private incidents stay isolated per account</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script src="/js/auth.js"></script>
+</body>
+</html>

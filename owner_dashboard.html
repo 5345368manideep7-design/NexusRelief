@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Owner Command Dashboard — NexusRelief</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body data-owner-tab="overview">
+  <div class="app-shell">
+    <div class="app-container">
+      <!-- Top SaaS Navigation -->
+      <header class="top-nav">
+        <div class="brand-wrap">
+          <div class="brand-mark">NR</div>
+          <div>
+            <div class="brand-name">
+              NexusRelief
+              <span class="live-pill">OWNER CONSOLE</span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="nav-pills" aria-label="Owner Workspace Sections">
+          <button class="nav-pill active" data-tab="overview">Overview</button>
+          <button class="nav-pill" data-tab="warehouses">Warehouses &amp; Stock</button>
+          <button class="nav-pill" data-tab="hospitals">Hospitals &amp; Shelters</button>
+          <button class="nav-pill" data-tab="fleet">Incidents &amp; Fleet</button>
+          <button class="nav-pill" data-tab="users">Users &amp; Logs</button>
+        </nav>
+
+        <div class="nav-actions">
+          <select id="ownerIncidentSelect" class="select-pill" aria-label="Select Active Incident"></select>
+          <span id="ownerUserBadge" class="meta-chip">Owner</span>
+          <button id="ownerLogoutBtn" class="btn btn-danger-soft">Logout</button>
+        </div>
+      </header>
+
+      <!-- Feedback Banner -->
+      <div id="ownerToast" class="commander-reply" style="display:none"></div>
+
+      <!-- Hero Header -->
+      <section class="hero-header" style="grid-template-columns:1fr auto">
+        <div>
+          <div class="hero-meta-row">
+            <span id="ownerRegionChip" class="meta-chip">Loading region...</span>
+            <span id="ownerProvenanceChip" class="meta-chip">Persistent SQLite · Operational Mode</span>
+          </div>
+          <h1 class="hero-title">Owner <span class="gradient-text">Administration &amp; Operations</span></h1>
+          <p id="ownerIncidentSubtitle" class="hero-sub">Full administrative control over warehouses, hospitals, incidents, fleet, missions, and user access.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="ownerRefreshBtn" class="btn">Refresh Data</button>
+          <button id="ownerExportBtn" class="btn btn-primary">Export Audit JSON</button>
+        </div>
+      </section>
+
+      <!-- 3-Metric Hero Banner -->
+      <section class="hero-metrics-banner">
+        <div class="severity-gauge" title="Incident Severity">
+          <div class="gauge-knob"></div>
+          <div class="gauge-track"><div id="ownerSevFill" class="gauge-fill" style="height:65%"></div></div>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Available Depot Stock <span id="ownerStatReserved" class="hero-stat-delta delta-blue">0 reserved</span></span>
+          <div class="hero-stat-value-row"><span id="ownerStatStock" class="hero-stat-num">0</span><span class="saas-card-sub">units</span></div>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Active Missions <span id="ownerStatFleet" class="hero-stat-delta delta-good">0 vehicles</span></span>
+          <div class="hero-stat-value-row"><span id="ownerStatMissions" class="hero-stat-num">0</span><span class="saas-card-sub">in progress</span></div>
+        </div>
+        <div class="hero-stat">
+          <span class="hero-stat-label">Registered Accounts <span id="ownerStatHospitals" class="hero-stat-delta delta-warn">0 hospitals</span></span>
+          <div class="hero-stat-value-row"><span id="ownerStatUsers" class="hero-stat-num">0</span><span class="saas-card-sub">users &amp; owners</span></div>
+        </div>
+      </section>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="owner-tab-pane" style="display:flex;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1.35fr 1fr">
+          <article class="bento-card">
+            <div class="bento-head">
+              <div>
+                <div class="bento-title">Incident Geospatial Map</div>
+                <div class="bento-sub">Click map to select coordinates · Toggle layers independently</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <span class="badge badge-normal" id="ownerMapEngineBadge">Initializing...</span>
+                <span class="badge badge-violet" id="ownerMapCountBadge">0 locations</span>
+                <button id="ownerRecenterBtn" class="btn btn-sm">Recenter</button>
+              </div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--ink-secondary)">
+              <label><input type="checkbox" data-layer-toggle="warehouses" checked /> Warehouses</label>
+              <label><input type="checkbox" data-layer-toggle="hospitals" checked /> Hospitals &amp; Shelters</label>
+              <label><input type="checkbox" data-layer-toggle="incidents" checked /> Incidents</label>
+              <label><input type="checkbox" data-layer-toggle="vehicles" checked /> Vehicles</label>
+              <label><input type="checkbox" data-layer-toggle="roads" checked /> Road Network</label>
+              <label><input type="checkbox" data-layer-toggle="routes" checked /> Calculated Route</label>
+            </div>
+            <div id="ownerMapContainer" class="map-viewport" style="height:410px;border-radius:16px;border:1px solid var(--border-light)">
+              <svg id="ownerGeoMap" viewBox="0 0 900 500" preserveAspectRatio="xMidYMid meet" style="width:100%;height:100%;display:block"></svg>
+            </div>
+            <!-- Route Calculator Bar -->
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+              <select id="routeOriginSelect" class="select-pill"></select>
+              <select id="routeDestSelect" class="select-pill"></select>
+              <button id="calcRouteBtn" class="btn btn-primary btn-sm">Calculate Road Route</button>
+              <span id="ownerRouteSummary" class="saas-card-sub"></span>
+            </div>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-head">
+              <div>
+                <div class="bento-title">Recent Audit Activity</div>
+                <div class="bento-sub">Persistent SQLite administrative &amp; coordination log</div>
+              </div>
+            </div>
+            <div id="ownerOverviewLogs" class="bus-feed" style="max-height:390px"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 2: WAREHOUSES & INVENTORY -->
+      <section id="tab-warehouses" class="owner-tab-pane" style="display:none;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1fr 1.4fr">
+          <article class="bento-card">
+            <div class="bento-title">Add Warehouse</div>
+            <form id="addWarehouseForm" class="nr-form">
+              <input id="whName" class="modal-input" type="text" placeholder="Warehouse name" required />
+              <div style="display:flex;gap:6px">
+                <input id="whAddressLookup" class="modal-input" type="text" placeholder="Optional address to geocode..." />
+                <button id="whGeocodeBtn" type="button" class="btn btn-sm">Lookup</button>
+              </div>
+              <div class="nr-grid-2">
+                <input id="whLat" class="modal-input" type="number" step="0.000001" placeholder="Latitude (or click map)" required />
+                <input id="whLng" class="modal-input" type="number" step="0.000001" placeholder="Longitude (or click map)" required />
+              </div>
+              <div class="nr-grid-2">
+                <select id="whElev" class="select-pill"><option value="high">High elevation</option><option value="mid" selected>Mid elevation</option><option value="low">Low elevation</option></select>
+                <input id="whWater" class="modal-input" type="number" min="0" value="250" placeholder="Water" />
+              </div>
+              <div class="nr-grid-3">
+                <input id="whMedical" class="modal-input" type="number" min="0" value="60" placeholder="Medical" />
+                <input id="whFood" class="modal-input" type="number" min="0" value="200" placeholder="Food" />
+                <input id="whPower" class="modal-input" type="number" min="0" value="12" placeholder="Power" />
+              </div>
+              <button type="submit" class="btn btn-primary">Create Warehouse</button>
+            </form>
+
+            <hr style="border:none;border-top:1px solid var(--border-light);margin:6px 0" />
+            <div class="bento-title">Restock Existing Warehouse</div>
+            <form id="restockForm" class="nr-form">
+              <select id="restockDepotSelect" class="select-pill"></select>
+              <div class="nr-grid-4">
+                <input id="rsWater" class="modal-input" type="number" min="0" value="100" placeholder="Water" />
+                <input id="rsMedical" class="modal-input" type="number" min="0" value="25" placeholder="Med" />
+                <input id="rsFood" class="modal-input" type="number" min="0" value="100" placeholder="Food" />
+                <input id="rsPower" class="modal-input" type="number" min="0" value="5" placeholder="Power" />
+              </div>
+              <button type="submit" class="btn btn-emerald-soft">Apply Atomic Restock</button>
+            </form>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-title">Regional Warehouses &amp; Inventory</div>
+            <div id="ownerWarehousesList" style="display:flex;flex-direction:column;gap:10px;max-height:520px;overflow-y:auto"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 3: HOSPITALS & SHELTERS -->
+      <section id="tab-hospitals" class="owner-tab-pane" style="display:none;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1fr 1.4fr">
+          <article class="bento-card">
+            <div class="bento-title">Add Hospital / Relief Shelter</div>
+            <form id="addHospitalForm" class="nr-form">
+              <input id="hsName" class="modal-input" type="text" placeholder="Hospital or shelter name" required />
+              <div class="nr-grid-2">
+                <input id="hsLat" class="modal-input" type="number" step="0.000001" placeholder="Latitude" required />
+                <input id="hsLng" class="modal-input" type="number" step="0.000001" placeholder="Longitude" required />
+              </div>
+              <div class="nr-grid-2">
+                <input id="hsPop" class="modal-input" type="number" min="0" value="500" placeholder="Est. affected pop" />
+                <select id="hsVerify" class="select-pill">
+                  <option value="owner_verified">Owner Verified</option>
+                  <option value="imported">Imported</option>
+                  <option value="unverified">Unverified</option>
+                </select>
+              </div>
+              <input id="hsTag" class="modal-input" type="text" placeholder="Facility note (e.g. Trauma Center)" />
+              <button type="submit" class="btn btn-primary">Save Facility</button>
+            </form>
+
+            <hr style="border:none;border-top:1px solid var(--border-light);margin:6px 0" />
+            <div class="bento-title">Discover Hospitals (Google Places API)</div>
+            <div style="display:flex;gap:6px">
+              <input id="placesQueryInput" class="modal-input" type="text" value="hospital" placeholder="Search hospitals..." />
+              <button id="placesSearchBtn" type="button" class="btn btn-cobalt btn-sm">Search Places</button>
+            </div>
+            <div id="ownerPlacesResults" style="display:flex;flex-direction:column;gap:8px;max-height:210px;overflow-y:auto"></div>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-title">Hospitals &amp; Shelters Directory</div>
+            <div id="ownerHospitalsList" style="display:flex;flex-direction:column;gap:10px;max-height:520px;overflow-y:auto"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 4: INCIDENTS & FLEET -->
+      <section id="tab-fleet" class="owner-tab-pane" style="display:none;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1fr 1fr 1.2fr">
+          <article class="bento-card">
+            <div class="bento-title">Create / Edit Incident</div>
+            <form id="createIncidentForm" class="nr-form">
+              <input id="newIncTitle" class="modal-input" type="text" placeholder="New incident title" required />
+              <div class="nr-grid-2">
+                <select id="newIncScenario" class="select-pill">
+                  <option value="delhi_flood">Delhi NCR Flood</option>
+                  <option value="chennai_cyclone">Chennai Cyclone</option>
+                  <option value="uttarakhand_quake">Uttarakhand Quake</option>
+                </select>
+                <select id="newIncSeverity" class="select-pill">
+                  <option value="MODERATE">Moderate</option>
+                  <option value="HIGH" selected>High</option>
+                  <option value="CRITICAL">Critical</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-primary">Create Incident</button>
+            </form>
+
+            <hr style="border:none;border-top:1px solid var(--border-light);margin:6px 0" />
+            <div class="bento-title">Update Current Incident</div>
+            <form id="updateIncidentForm" class="nr-form">
+              <div class="nr-grid-2">
+                <select id="editIncStatus" class="select-pill">
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="PAUSED">PAUSED</option>
+                  <option value="RESOLVED">RESOLVED</option>
+                  <option value="ARCHIVED">ARCHIVED</option>
+                </select>
+                <select id="editIncSeverity" class="select-pill">
+                  <option value="LOW">LOW</option>
+                  <option value="MODERATE">MODERATE</option>
+                  <option value="HIGH">HIGH</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                </select>
+              </div>
+              <button type="submit" class="btn btn-cobalt">Update Status</button>
+            </form>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-title">Register Vehicle &amp; Assign Mission</div>
+            <form id="addVehicleForm" class="nr-form">
+              <input id="vehName" class="modal-input" type="text" placeholder="Vehicle name (e.g. Relief Truck Delta)" required />
+              <div class="nr-grid-3">
+                <select id="vehKind" class="select-pill"><option value="truck">Truck</option><option value="amphibious">Amphibious</option><option value="drone">Drone</option></select>
+                <input id="vehCap" class="modal-input" type="number" min="1" value="100" placeholder="Cap" />
+                <input id="vehSpeed" class="modal-input" type="number" min="1" value="55" placeholder="km/h" />
+              </div>
+              <select id="vehHomeSelect" class="select-pill"></select>
+              <button type="submit" class="btn">Register Vehicle</button>
+            </form>
+
+            <hr style="border:none;border-top:1px solid var(--border-light);margin:6px 0" />
+            <form id="assignMissionForm" class="nr-form">
+              <div class="nr-grid-2">
+                <select id="msnVehSelect" class="select-pill"></select>
+                <select id="msnDepotSelect" class="select-pill"></select>
+              </div>
+              <div class="nr-grid-3">
+                <select id="msnShelterSelect" class="select-pill"></select>
+                <select id="msnTypeSelect" class="select-pill"><option value="water">Water</option><option value="medical">Medical</option><option value="food">Food</option><option value="power">Power</option></select>
+                <input id="msnQty" class="modal-input" type="number" min="1" value="40" placeholder="Qty" />
+              </div>
+              <button type="submit" class="btn btn-primary">Assign Mission (Atomic Lock)</button>
+            </form>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-title">Fleet &amp; Active Missions</div>
+            <div id="ownerFleetMissionsList" style="display:flex;flex-direction:column;gap:10px;max-height:520px;overflow-y:auto"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- TAB 5: USERS & AUDIT LOGS -->
+      <section id="tab-users" class="owner-tab-pane" style="display:none;flex-direction:column;gap:16px">
+        <div class="bento-analytics" style="grid-template-columns:1.2fr 1fr">
+          <article class="bento-card">
+            <div class="bento-head">
+              <div>
+                <div class="bento-title">Registered Accounts &amp; Role Permissions</div>
+                <div class="bento-sub">Only OWNER accounts can manage roles or suspend users</div>
+              </div>
+            </div>
+            <div id="ownerUsersList" style="display:flex;flex-direction:column;gap:10px;max-height:480px;overflow-y:auto"></div>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-title">Full Incident Activity Log</div>
+            <div id="ownerFullLogs" class="bus-feed" style="max-height:480px"></div>
+          </article>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="/js/maps_ui.js"></script>
+  <script src="/js/owner.js"></script>
+</body>
+</html>
